@@ -1,0 +1,33 @@
+name: Build Android APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - name: Prepare web assets
+        run: |
+          mkdir -p build/www && cp -r index.html manifest.webmanifest sw.js css js icons build/www/
+          cp android/capacitor.config.json build/ && cp android/package.json build/
+      - name: Create Android project
+        working-directory: build
+        run: |
+          npm install
+          npx cap add android
+          npx cap sync android
+          # أيقونات التطبيق
+          for d in mdpi:48 hdpi:72 xhdpi:96 xxhdpi:144 xxxhdpi:192; do n=${d%%:*}; s=${d##*:}; for f in ic_launcher ic_launcher_round ic_launcher_foreground; do convert www/icons/icon-512.png -resize ${s}x${s} android/app/src/main/res/mipmap-$n/$f.png 2>/dev/null || true; done; done
+      - name: Build debug APK
+        working-directory: build/android
+        run: ./gradlew assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mazra3ti-apk
+          path: build/android/app/build/outputs/apk/debug/app-debug.apk
